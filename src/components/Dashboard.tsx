@@ -1,80 +1,112 @@
-import React, { useState } from 'react';
-import type { User, SnailData } from '../types';
+// client/src/components/Dashboard.tsx
+import { useState } from 'react';
+import { betsDonutData, snailWinsBarData } from '../data/mockRaceData';
+import type { UserProfile } from '../storage/authStorage';
 import { SnailPayModal } from './SnailPayModal';
-import {
-  Chart as ChartJS,
-  CategoryScale,
-  LinearScale,
-  BarElement,
-  Title,
-  Tooltip,
-  Legend,
-} from 'chart.js';
-import { Bar } from 'react-chartjs-2';
-
-ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend);
 
 interface DashboardProps {
-  user: User;
+  user: UserProfile;
+  onBalanceUpdated: (newBalance: number) => void;
   onLogout: () => void;
 }
 
-const initialSnails: SnailData[] = [
-  { id: '1', name: 'Turbo Snail', speed: 12, energy: 85 },
-  { id: '2', name: 'Racer Garcaso', speed: 15, energy: 90 },
-  { id: '3', name: 'Flash Caracol', speed: 18, energy: 95 },
-];
-
-export const Dashboard: React.FC<DashboardProps> = ({ user, onLogout }) => {
-  const [snails] = useState<SnailData[]>(initialSnails);
+export function Dashboard({ user, onBalanceUpdated, onLogout }: DashboardProps) {
   const [isModalOpen, setIsModalOpen] = useState(false);
 
-  const chartData = {
-    labels: snails.map((s) => s.name),
-    datasets: [
-      {
-        label: 'Velocidad (cm/s)',
-        data: snails.map((s) => s.speed),
-        backgroundColor: 'rgba(54, 162, 235, 0.6)',
-      },
-      {
-        label: 'Energía (%)',
-        data: snails.map((s) => s.energy),
-        backgroundColor: 'rgba(75, 192, 192, 0.6)',
-      },
-    ],
-  };
+  const totalBets = betsDonutData.reduce((acc, item) => acc + item.value, 0);
+  const wonBets = betsDonutData.find((i) => i.label === 'Ganadas')?.value ?? 0;
+  const wonPercentage = totalBets > 0 ? Math.round((wonBets / totalBets) * 100) : 0;
 
   return (
-    <div style={{ padding: '2rem', fontFamily: 'Arial, sans-serif', maxWidth: '900px', margin: '0 auto' }}>
-      <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem', borderBottom: '1px solid #ddd', paddingBottom: '1rem' }}>
-        <h2>Bienvenido, {user.username}</h2>
+    <div style={{ maxWidth: 820, margin: '32px auto', padding: 20 }}>
+      <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div>
-          <button
-            onClick={() => setIsModalOpen(true)}
-            style={{ marginRight: '1rem', padding: '8px 16px', backgroundColor: '#28a745', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer' }}
-          >
-            Pagar con SnailPay
+          <h2>Hola, {user.fullName}</h2>
+          <p>
+            Saldo actual: <strong>${user.balance.toFixed(2)}</strong>
+          </p>
+        </div>
+
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button type="button" onClick={() => setIsModalOpen(true)}>
+            Cargar saldo (SnailPay)
           </button>
-          <button
-            onClick={onLogout}
-            style={{ padding: '8px 16px', backgroundColor: '#dc3545', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer' }}
-          >
-            Cerrar Sesión
+          <button type="button" onClick={onLogout}>
+            Cerrar sesión
           </button>
         </div>
       </header>
 
-      <section style={{ background: 'white', padding: '1.5rem', borderRadius: '8px', boxShadow: '0 2px 4px rgba(0,0,0,0.1)' }}>
-        <h3>Rendimiento de Caracoles</h3>
-        <div style={{ width: '100%', height: '350px', marginTop: '1rem' }}>
-          <Bar data={chartData} options={{ responsive: true, maintainAspectRatio: false }} />
+      {isModalOpen && (
+        <SnailPayModal
+          user={user}
+          onClose={() => setIsModalOpen(false)}
+          onBalanceUpdated={onBalanceUpdated}
+        />
+      )}
+
+      <section style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 24, marginTop: 28 }}>
+        <div style={{ border: '1px solid #ddd', padding: 16 }}>
+          <h3>Apuestas Ganadas vs Perdidas (Donut)</h3>
+          <div
+            style={{
+              width: 150,
+              height: 150,
+              borderRadius: '50%',
+              margin: '16px auto',
+              background: `conic-gradient(#2e7d32 0% ${wonPercentage}%, #c62828 ${wonPercentage}% 100%)`,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <div
+              style={{
+                width: 85,
+                height: 85,
+                borderRadius: '50%',
+                background: '#fff',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontWeight: 'bold',
+              }}
+            >
+              {wonPercentage}% Ganadas
+            </div>
+          </div>
+          <ul>
+            {betsDonutData.map((item) => (
+              <li key={item.label}>
+                {item.label}: {item.value}
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div style={{ border: '1px solid #ddd', padding: 16 }}>
+          <h3>Victorias por Caracol (6 Carreras)</h3>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 16 }}>
+            {snailWinsBarData.map((item) => (
+              <div key={item.snail}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14 }}>
+                  <span>{item.snail}</span>
+                  <span>{item.wins} victorias</span>
+                </div>
+                <div style={{ background: '#eee', height: 14, width: '100%' }}>
+                  <div
+                    style={{
+                      background: '#1976d2',
+                      height: '100%',
+                      width: `${(item.wins / 6) * 100}%`,
+                    }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       </section>
-
-      {isModalOpen && (
-       <SnailPayModal snails={snails} onClose={() => setIsModalOpen(false)} />
-      )}
     </div>
   );
-};
+}
