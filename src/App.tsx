@@ -1,32 +1,39 @@
-import { useState, useEffect } from 'react';
-import type { User } from './types';
-import { Login } from './components/Login';
+// client/src/App.tsx
+import { useState } from 'react';
+import { AuthView } from './components/AuthView';
 import { Dashboard } from './components/Dashboard';
+import {
+  getActiveUser,
+  logoutUser,
+  type UserProfile,
+} from './storage/authStorage';
 
 export function App() {
-  const [user, setUser] = useState<User | null>(null);
-
-  useEffect(() => {
-    const savedUser = localStorage.getItem('snail_user');
-    if (savedUser) {
-      setUser(JSON.parse(savedUser));
-    }
-  }, []);
-
-  const handleLogin = (userData: User) => {
-    setUser(userData);
-  };
+  const [activeUser, setActiveUser] = useState<UserProfile | null>(() =>
+    getActiveUser()
+  );
 
   const handleLogout = () => {
-    localStorage.removeItem('snail_user');
-    setUser(null);
+    logoutUser();
+    setActiveUser(null);
   };
 
-  if (!user) {
-    return <Login onLogin={handleLogin} />;
+  const handleBalanceUpdated = (newBalance: number) => {
+    if (!activeUser) return;
+    setActiveUser({ ...activeUser, balance: newBalance });
+  };
+
+  if (!activeUser) {
+    return <AuthView onAuthSuccess={(user) => setActiveUser(user)} />;
   }
 
-  return <Dashboard user={user} onLogout={handleLogout} />;
+  return (
+    <Dashboard
+      user={activeUser}
+      onBalanceUpdated={handleBalanceUpdated}
+      onLogout={handleLogout}
+    />
+  );
 }
 
 export default App;
